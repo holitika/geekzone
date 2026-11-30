@@ -582,11 +582,12 @@ function Settings({ st, load, say, sync }) {
             <label className="f">Correo de tu cuenta Bambu</label>
             <input className="in" type="email" value={b.account} onChange={(e) => setB({ ...b, account: e.target.value })} disabled={b.step === "code"} />
             {b.step === "login" ? (
-              <><label className="f">Contraseña</label><input className="in" type="password" value={b.password} onChange={(e) => setB({ ...b, password: e.target.value })} /></>
+              <><label className="f">Contraseña (déjala vacía si entras con Apple o Google)</label><input className="in" type="password" value={b.password} onChange={(e) => setB({ ...b, password: e.target.value })} />
+              <div className="sub" style={{ marginTop: 6 }}>Si usas "Ocultar mi correo" de Apple, pon el correo @privaterelay.appleid.com de tu cuenta Bambu: el código te llegará reenviado a tu correo real.</div></>
             ) : (
               <><label className="f">Código que llegó a tu correo</label><input className="in" inputMode="numeric" value={b.code} onChange={(e) => setB({ ...b, code: e.target.value })} autoFocus /></>
             )}
-            <button className="btn" style={{ marginTop: 12 }} onClick={bambu} disabled={b.busy}>{b.busy ? "Conectando…" : b.step === "code" ? "Confirmar código" : "Conectar"}</button>
+            <button className="btn" style={{ marginTop: 12 }} onClick={bambu} disabled={b.busy}>{b.busy ? "Conectando…" : b.step === "code" ? "Confirmar código" : b.password ? "Conectar" : "Enviarme un código"}</button>
           </>
         )}
       </div>
