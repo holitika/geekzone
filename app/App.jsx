@@ -207,6 +207,23 @@ function Home({ st, setTab }) {
       </div>
 
       <div className="card">
+        <b>Últimas 10 ventas</b>
+        {st.sales.slice().sort((x, y) => new Date(y.sold_at) - new Date(x.sold_at)).slice(0, 10).map((v) => (
+          <div key={v.id} className="row between" style={{ marginTop: 10, gap: 10, opacity: v.status === "cancelada" ? .5 : 1 }}>
+            <div className="grow" style={{ minWidth: 0 }}>
+              <div style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{v.qty > 1 ? `${v.qty}× ` : ""}{v.title}</div>
+              <div className="sub">{ftime(v.sold_at)}{v.status === "cancelada" ? " · cancelada" : ""}</div>
+            </div>
+            <div style={{ textAlign: "right" }}>
+              <div>{clp(Number(v.unit_price) * v.qty + Number(v.shipping_income || 0))}</div>
+              <div className={`sub ${saleNet(v) < 0 ? "neg" : "pos"}`}>{v.status === "cancelada" ? "—" : `neto ${clp(saleNet(v))}`}</div>
+            </div>
+          </div>
+        ))}
+        <div className="sub" style={{ marginTop: 10, cursor: "pointer" }} onClick={() => setTab("ventas")}>Ver todas →</div>
+      </div>
+
+      <div className="card">
         <div className="row between"><b>Uso del mes</b><span className="sub">{g(gVenta)} venta · {g(gPers)} personal</span></div>
         <div className="bar" style={{ display: "flex" }}>
           <i style={{ width: `${(gVenta / Math.max(1, gVenta + gPers)) * 100}%`, background: "var(--blue)", borderRadius: 0 }} />
