@@ -248,7 +248,7 @@ function Home({ st, setTab }) {
 
       <h2>Últimas impresiones</h2>
       {st.prints.slice(0, 4).map((p) => <PrintMini key={p.id} p={p} st={st} />)}
-      {st.prints.length === 0 && <div className="card sub">Cuando conectes Bambu Lab aparecerán aquí solas.</div>}
+      {st.prints.length === 0 && <div className="card sub">{st.connections.bambu ? (st.lastSync?.bambu?.error ? `Bambu está conectado, pero no pude leer las impresiones: ${st.lastSync.bambu.error}` : "Bambu conectado. Las impresiones aparecerán en la próxima sincronización.") : "Cuando conectes Bambu Lab aparecerán aquí solas."}</div>}
     </>
   );
 }
