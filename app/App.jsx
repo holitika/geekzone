@@ -38,8 +38,8 @@ function monthly(st) {
     r.produccion += Number(s.filament_cost) + Number(s.packaging_cost || 0);
   }
   for (const e of st.expenses || []) { if (e.category !== "Pago deuda ML") get(mkey(e.spent_at + "T12:00:00")).gastos += Number(e.amount); }
-  // De tu bolsillo: solo publicidad, Mi página y suscripciones (comisión y envío ya van en cada venta).
-  for (const b of st.billing || []) get(b.month).ml = Number(b.publicidad) + Number(b.mi_pagina) + Number(b.suscripciones);
+  // De tu bolsillo: publicidad + Mi página + suscripciones, menos anulaciones y notas de crédito aplicadas (comisión y envío ya van en cada venta).
+  for (const b of st.billing || []) get(b.month).ml = Math.max(0, Number(b.publicidad) + Number(b.mi_pagina) + Number(b.suscripciones) + Number(b.anulaciones) - Number(b.notas_credito));
   let acc = 0;
   return Object.values(M).sort((a, b) => a.k.localeCompare(b.k)).map((r) => {
     const bolsillo = r.ml ?? 0;
