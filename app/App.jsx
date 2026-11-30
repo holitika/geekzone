@@ -38,13 +38,14 @@ function monthly(st) {
     r.produccion += Number(s.filament_cost) + Number(s.packaging_cost || 0);
   }
   for (const e of st.expenses || []) { if (e.category !== "Pago deuda ML") get(mkey(e.spent_at + "T12:00:00")).gastos += Number(e.amount); }
-  for (const b of st.billing || []) get(b.month).ml = billingNet(b);
+  // De tu bolsillo: solo publicidad, Mi página y suscripciones (comisión y envío ya van en cada venta).
+  for (const b of st.billing || []) get(b.month).ml = Number(b.publicidad) + Number(b.mi_pagina) + Number(b.suscripciones);
   let acc = 0;
   return Object.values(M).sort((a, b) => a.k.localeCompare(b.k)).map((r) => {
-    const ml = r.ml ?? r.mlVentas;
-    const neto = r.ingresos - ml - r.produccion - r.gastos;
+    const bolsillo = r.ml ?? 0;
+    const neto = r.ingresos - r.mlVentas - bolsillo - r.produccion - r.gastos;
     acc += neto;
-    return { ...r, mlCargos: ml, mlFuente: r.ml === null ? "ventas" : "factura", neto, acumulado: acc };
+    return { ...r, bolsillo, neto, acumulado: acc };
   });
 }
 
@@ -188,20 +189,20 @@ function Home({ st, setTab }) {
 
       <div className="card">
         <div className="row between"><b>Resultado total del negocio</b><b className={`money ${total < 0 ? "neg" : "pos"}`}>{clp(total)}</b></div>
-        <div className="sub">Ventas menos todo lo que cobró Mercado Libre (comisiones, envíos, publicidad, Mi página), producción y gastos.</div>
+        <div className="sub">Ventas menos comisión y envío de cada venta, publicidad, Mi página y suscripciones, producción y gastos.</div>
         <table className="mini" style={{ marginTop: 10 }}><tbody>
-          <tr><td className="sub">Mes</td><td className="sub" style={{ textAlign: "right" }}>Ventas</td><td className="sub" style={{ textAlign: "right" }}>ML</td><td className="sub" style={{ textAlign: "right" }}>Resultado</td><td className="sub">Acumulado</td></tr>
+          <tr><td className="sub">Mes</td><td className="sub" style={{ textAlign: "right" }}>Ventas</td><td className="sub" style={{ textAlign: "right" }}>Com.+envío</td><td className="sub" style={{ textAlign: "right" }}>Publ./página</td><td className="sub" style={{ textAlign: "right" }}>Resultado</td><td className="sub">Acumulado</td></tr>
           {months.slice().reverse().map((m) => (
             <tr key={m.k}>
               <td>{mlabel(m.k)}</td>
               <td style={{ textAlign: "right" }}>{clp(m.ingresos)}</td>
-              <td style={{ textAlign: "right" }} className="neg" title={m.mlFuente === "factura" ? "Según facturación ML" : "Según comisiones de cada venta"}>−{clp(m.mlCargos)}{m.mlFuente === "ventas" ? "*" : ""}</td>
+              <td style={{ textAlign: "right" }} className="neg">−{clp(m.mlVentas)}</td>
+              <td style={{ textAlign: "right" }} className="neg">−{clp(m.bolsillo)}</td>
               <td style={{ textAlign: "right" }} className={m.neto < 0 ? "neg" : "pos"}>{clp(m.neto)}</td>
               <td className={m.acumulado < 0 ? "neg" : "pos"}>{clp(m.acumulado)}</td>
             </tr>
           ))}
         </tbody></table>
-        {months.some((m) => m.mlFuente === "ventas") && <div className="sub" style={{ marginTop: 6 }}>* Mes sin facturación de ML cargada: se usan las comisiones y envíos de cada venta.</div>}
       </div>
 
       <div className="card">
