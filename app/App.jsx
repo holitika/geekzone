@@ -37,7 +37,7 @@ function monthly(st) {
     r.mlVentas += Number(s.sale_fee) + Number(s.shipping_cost);
     r.produccion += Number(s.filament_cost) + Number(s.packaging_cost || 0);
   }
-  for (const e of st.expenses || []) { if (e.category !== "Pago deuda ML") get(mkey(e.spent_at + "T12:00:00")).gastos += Number(e.amount); }
+  for (const e of st.expenses || []) { if (e.category !== "Pago deuda ML") get(mkey(String(e.spent_at).slice(0, 10) + "T12:00:00")).gastos += Number(e.amount); }
   // De tu bolsillo: publicidad + Mi página + suscripciones, menos anulaciones y notas de crédito aplicadas (comisión y envío ya van en cada venta).
   for (const b of st.billing || []) get(b.month).ml = Math.max(0, Number(b.publicidad) + Number(b.mi_pagina) + Number(b.suscripciones) + Number(b.anulaciones) - Number(b.notas_credito));
   let acc = 0;
