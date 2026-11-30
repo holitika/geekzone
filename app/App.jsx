@@ -191,12 +191,13 @@ function Home({ st, setTab }) {
         <div className="row between"><b>Resultado total del negocio</b><b className={`money ${total < 0 ? "neg" : "pos"}`}>{clp(total)}</b></div>
         <div className="sub">Ventas menos comisión y envío de cada venta, publicidad, Mi página y suscripciones, producción y gastos.</div>
         <table className="mini" style={{ marginTop: 10 }}><tbody>
-          <tr><td className="sub">Mes</td><td className="sub" style={{ textAlign: "right" }}>Ventas</td><td className="sub" style={{ textAlign: "right" }}>Com.+envío</td><td className="sub" style={{ textAlign: "right" }}>Publ./página</td><td className="sub" style={{ textAlign: "right" }}>Resultado</td><td className="sub">Acumulado</td></tr>
+          <tr><td className="sub">Mes</td><td className="sub" style={{ textAlign: "right" }}>Ventas</td><td className="sub" style={{ textAlign: "right" }}>Com.+envío</td><td className="sub" style={{ textAlign: "right" }}>Ventas netas</td><td className="sub" style={{ textAlign: "right" }}>Publ./página</td><td className="sub" style={{ textAlign: "right" }}>Resultado</td><td className="sub">Acumulado</td></tr>
           {months.slice().reverse().map((m) => (
             <tr key={m.k}>
               <td>{mlabel(m.k)}</td>
               <td style={{ textAlign: "right" }}>{clp(m.ingresos)}</td>
               <td style={{ textAlign: "right" }} className="neg">−{clp(m.mlVentas)}</td>
+              <td style={{ textAlign: "right" }}>{clp(m.ingresos - m.mlVentas)}</td>
               <td style={{ textAlign: "right" }} className="neg">−{clp(m.bolsillo)}</td>
               <td style={{ textAlign: "right" }} className={m.neto < 0 ? "neg" : "pos"}>{clp(m.neto)}</td>
               <td className={m.acumulado < 0 ? "neg" : "pos"}>{clp(m.acumulado)}</td>
