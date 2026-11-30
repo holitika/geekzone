@@ -360,6 +360,7 @@ function PrintMini({ p, st }) {
 function Prints({ st, load, say }) {
   const [filter, setFilter] = useState("todas");
   const [open, setOpen] = useState(null);
+  const [add, setAdd] = useState(null);
   const list = st.prints.filter((p) => filter === "todas" || (filter === "revisar" ? p.needs_review : p.kind === filter));
   return (
     <>
@@ -368,6 +369,7 @@ function Prints({ st, load, say }) {
           <button key={k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>{l}</button>
         ))}
       </div>
+      <button className="btn green" style={{ margin: "8px 0" }} onClick={() => setAdd({ title: "", grams: "", spool_id: (st.spools.find((x) => x.in_use && !x.archived) || st.spools.find((x) => !x.archived) || {}).id || "" })}>+ Impresión personal</button>
       {!st.connections.bambu && <div className="info">Conecta tu cuenta Bambu Lab en Ajustes y tus impresiones aparecerán aquí solas.</div>}
       {list.length === 0 && <div className="empty">No hay impresiones aquí.</div>}
       {list.map((p) => (
@@ -375,6 +377,21 @@ function Prints({ st, load, say }) {
           <PrintMini p={p} st={st} />
         </div>
       ))}
+      {add && (
+        <Modal close={() => setAdd(null)}>
+          <h3>Impresión personal</h3>
+          <div className="sub">Descuenta los gramos del rollo que elijas.</div>
+          <label className="f">¿Qué imprimiste? (opcional)</label>
+          <input className="in" value={add.title} onChange={(e) => setAdd({ ...add, title: e.target.value })} />
+          <label className="f">Gramos (los que muestra el laminador)</label>
+          <input className="in" inputMode="decimal" value={add.grams} onChange={(e) => setAdd({ ...add, grams: e.target.value })} />
+          <label className="f">Rollo</label>
+          <select className="in" value={add.spool_id} onChange={(e) => setAdd({ ...add, spool_id: e.target.value })}>
+            {st.spools.filter((x) => !x.archived).map((x) => <option key={x.id} value={x.id}>{x.brand} {x.material} {x.color_name} · {Math.round(x.remaining_g)} g{x.in_use ? " · en uso" : ""}</option>)}
+          </select>
+          <button className="btn" style={{ marginTop: 12 }} disabled={!add.grams || !add.spool_id} onClick={async () => { try { await api("/api/prints/manual", { ...add, kind: "personal" }); setAdd(null); load(); say("Descontado del rollo"); } catch (e) { say(e.message); } }}>Guardar y descontar</button>
+        </Modal>
+      )}
       {open && <PrintDetail p={open} st={st} close={() => setOpen(null)} done={(m) => { setOpen(null); load(); say(m || "Listo"); }} />}
     </>
   );
