@@ -398,7 +398,7 @@ function SaleDetail({ s, st, close, done }) {
       <table className="mini" style={{ marginTop: 12 }}><tbody>
         <tr><td>Venta ({s.qty} × {clp(s.unit_price)})</td><td>{clp(s.unit_price * s.qty)}</td></tr>
         <tr><td>Comisión Mercado Libre</td><td className="neg">−{clp(s.sale_fee)}</td></tr>
-        <tr><td>Envío</td><td className="neg">−{clp(s.shipping_cost)}</td></tr>
+        <tr><td>Envío{s.shipping_estimated ? " (estimado)" : " (Mercado Libre)"}</td><td className="neg">−{clp(s.shipping_cost)}</td></tr>
         <tr><td>Packaging</td><td className="neg">−{clp(s.packaging_cost)}</td></tr>
         <tr><td>Filamento</td><td className="neg">−{clp(s.filament_cost)}</td></tr>
         <tr><td><b>Ganancia neta</b></td><td><b>{clp(saleNet(s))}</b></td></tr>
@@ -617,7 +617,7 @@ function Settings({ st, load, say, sync }) {
       <h2>Costos</h2>
       <div className="card">
         <div className="grid2">
-          <div><label className="f">Envío por unidad (CLP)</label><input className="in" inputMode="numeric" value={cfg.shipping_per_unit} onChange={(e) => setCfg({ ...cfg, shipping_per_unit: e.target.value })} /></div>
+          <div><label className="f">Envío estimado por unidad, solo si ML no informa el costo (CLP)</label><input className="in" inputMode="numeric" value={cfg.shipping_per_unit} onChange={(e) => setCfg({ ...cfg, shipping_per_unit: e.target.value })} /></div>
           <div><label className="f">Costo por gramo si no hay rollo con precio</label><input className="in" inputMode="decimal" value={cfg.fallback_cost_per_g} onChange={(e) => setCfg({ ...cfg, fallback_cost_per_g: e.target.value })} /></div>
           <div><label className="f">Packaging por unidad (CLP)</label><input className="in" inputMode="numeric" value={cfg.packaging_per_unit} onChange={(e) => setCfg({ ...cfg, packaging_per_unit: e.target.value })} /></div>
           <div><label className="f">Avisar cuando un rollo baje de (g)</label><input className="in" inputMode="numeric" value={cfg.low_stock_g} onChange={(e) => setCfg({ ...cfg, low_stock_g: e.target.value })} /></div>
