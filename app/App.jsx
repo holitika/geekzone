@@ -754,6 +754,8 @@ function Settings({ st, load, say, sync }) {
         )}
       </div>
 
+      <AgentCard st={st} say={say} />
+
       <h2>Mercado Libre</h2>
       <div className="card">
         {c.ml ? (
@@ -804,6 +806,39 @@ function Modal({ children, close }) {
         <div style={{ textAlign: "right", marginBottom: -24 }}><button className="btn sec sm" onClick={close}>✕</button></div>
         {children}
       </div>
+    </div>
+  );
+}
+
+
+function AgentCard({ st, say }) {
+  const [email, setEmail] = useState(st.connections.bambu?.account || "");
+  const [key, setKey] = useState("");
+  const [code, setCode] = useState("");
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const gen = async () => { try { const r = await api("/api/agent", {}); setKey(r.key); } catch (e) { say(e.message); } };
+  const copy = async (t) => { try { await navigator.clipboard.writeText(t); say("Copiado. Pégalo en Terminal"); } catch { say("No pude copiar; selecciónalo a mano"); } };
+  const step1 = `mkdir -p ~/.geekzone && curl -fsSL ${origin}/bambu-agent.py -o ~/.geekzone/bambu-agent.py && printf '{"app":"${origin}","key":"${key}"}' > ~/.geekzone/config.json && chmod 600 ~/.geekzone/config.json && python3 ~/.geekzone/bambu-agent.py login ${email}`;
+  const step2 = `python3 ~/.geekzone/bambu-agent.py login ${email} ${code || "CODIGO"} && python3 ~/.geekzone/bambu-agent.py sync && python3 ~/.geekzone/bambu-agent.py install`;
+  return (
+    <div className="card" style={{ marginTop: 12 }}>
+      <b>Agente en tu computador (Bambu)</b>
+      <div className="sub">Bambu bloquea a los servidores como el de esta app. El agente lee tu historial desde tu Mac, con tu propia sesión, y lo envía aquí cada 15 minutos.</div>
+      {st.agent && <div className="info" style={{ marginTop: 8 }}>Último envío: {ftime(st.agent.at)}</div>}
+      {!key ? <button className="btn" style={{ marginTop: 10 }} onClick={gen}>Preparar instalación</button> : (
+        <>
+          <label className="f">Correo de tu cuenta Bambu</label>
+          <input className="in" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <div className="sub" style={{ marginTop: 8 }}><b>Paso 1.</b> Abre Terminal en tu Mac, pega esto y presiona Enter (te llegará un código al correo):</div>
+          <textarea className="in" readOnly rows={4} value={step1} onFocus={(e) => e.target.select()} style={{ fontSize: 12 }} />
+          <button className="btn sec sm" onClick={() => copy(step1)}>Copiar paso 1</button>
+          <label className="f">Código que llegó</label>
+          <input className="in" inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} />
+          <div className="sub" style={{ marginTop: 8 }}><b>Paso 2.</b> Pega esto en Terminal:</div>
+          <textarea className="in" readOnly rows={3} value={step2} onFocus={(e) => e.target.select()} style={{ fontSize: 12 }} />
+          <button className="btn sec sm" onClick={() => copy(step2)}>Copiar paso 2</button>
+        </>
+      )}
     </div>
   );
 }
