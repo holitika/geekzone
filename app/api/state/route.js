@@ -6,11 +6,13 @@ export const dynamic = "force-dynamic";
 
 export const GET = guarded(async () => {
   const q = await db();
-  const [spools, products, prints, sales, cfg, bambu, mlApp, mlTokens, lastSync] = await Promise.all([
+  const [spools, products, prints, sales, expenses, billing, cfg, bambu, mlApp, mlTokens, lastSync] = await Promise.all([
     q`SELECT * FROM spools ORDER BY archived, in_use DESC, material, color_name`,
     q`SELECT * FROM products ORDER BY name`,
     q`SELECT * FROM prints ORDER BY COALESCE(started_at, created_at) DESC LIMIT 150`,
-    q`SELECT * FROM sales ORDER BY sold_at DESC LIMIT 300`,
+    q`SELECT * FROM sales ORDER BY sold_at DESC LIMIT 2000`,
+    q`SELECT * FROM expenses ORDER BY spent_at DESC`,
+    q`SELECT * FROM ml_billing ORDER BY month DESC`,
     getConfig(),
     getSetting("bambu"),
     getSetting("ml_app"),
@@ -18,7 +20,7 @@ export const GET = guarded(async () => {
     getSetting("last_sync"),
   ]);
   return NextResponse.json({
-    spools, products, prints, sales, cfg, lastSync,
+    spools, products, prints, sales, expenses, billing, cfg, lastSync,
     connections: {
       bambu: bambu?.accessToken ? { account: bambu.account } : null,
       mlApp: mlApp?.client_id ? { client_id: mlApp.client_id } : null,

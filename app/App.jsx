@@ -16,7 +16,36 @@ async function api(path, body) {
 
 function saleNet(s) {
   if (s.status === "cancelada") return 0;
-  return Number(s.unit_price) * s.qty - Number(s.sale_fee) - Number(s.shipping_cost) - Number(s.packaging_cost || 0) - Number(s.filament_cost);
+  return Number(s.unit_price) * s.qty + Number(s.shipping_income || 0) - Number(s.sale_fee) - Number(s.shipping_cost) - Number(s.packaging_cost || 0) - Number(s.filament_cost);
+}
+
+const EXPENSE_CATS = ["Packaging", "Filamento", "Insumos", "Software", "Herramientas", "Otros", "Pago deuda ML"];
+const mkey = (d) => new Date(d).toLocaleDateString("en-CA", { timeZone: "America/Santiago" }).slice(0, 7);
+const mlabel = (k) => { const [y, m] = k.split("-"); return new Date(Number(y), Number(m) - 1, 1).toLocaleDateString("es-CL", { month: "short", year: "2-digit" }); };
+export const billingNet = (b) => Number(b.total) - Number(b.notas_credito);
+
+// Resultado mensual: ventas brutas − cargos de Mercado Libre − costo de producción − otros gastos.
+// Si el mes tiene facturación de ML cargada se usa esa (incluye comisiones, envíos, publicidad, Mi página);
+// si no, se usan la comisión y el envío de cada venta. Los "Pago deuda ML" no se restan: ya están en la facturación.
+function monthly(st) {
+  const M = {};
+  const get = (k) => (M[k] ||= { k, ingresos: 0, unidades: 0, mlVentas: 0, produccion: 0, gastos: 0, ml: null });
+  for (const s of st.sales) {
+    if (s.status === "cancelada") continue;
+    const r = get(mkey(s.sold_at));
+    r.ingresos += Number(s.unit_price) * s.qty + Number(s.shipping_income || 0); r.unidades += s.qty;
+    r.mlVentas += Number(s.sale_fee) + Number(s.shipping_cost);
+    r.produccion += Number(s.filament_cost) + Number(s.packaging_cost || 0);
+  }
+  for (const e of st.expenses || []) { if (e.category !== "Pago deuda ML") get(mkey(e.spent_at + "T12:00:00")).gastos += Number(e.amount); }
+  for (const b of st.billing || []) get(b.month).ml = billingNet(b);
+  let acc = 0;
+  return Object.values(M).sort((a, b) => a.k.localeCompare(b.k)).map((r) => {
+    const ml = r.ml ?? r.mlVentas;
+    const neto = r.ingresos - ml - r.produccion - r.gastos;
+    acc += neto;
+    return { ...r, mlCargos: ml, mlFuente: r.ml === null ? "ventas" : "factura", neto, acumulado: acc };
+  });
 }
 
 export default function App() {
@@ -139,6 +168,8 @@ function Home({ st, setTab }) {
   const reviewPrints = st.prints.filter((p) => p.needs_review);
   const noProduct = st.sales.filter((s) => !s.product_id && s.status !== "cancelada");
   const c = st.connections;
+  const months = monthly(st);
+  const total = months.length ? months[months.length - 1].acumulado : 0;
 
   return (
     <>
@@ -153,6 +184,24 @@ function Home({ st, setTab }) {
         <div className="kpi"><div className="v money">{clp(revenue)}</div><div className="l">Ventas del mes · {units} u.</div></div>
         <div className="kpi"><div className="v">{g(stock)}</div><div className="l">Filamento disponible</div></div>
         <div className="kpi"><div className="v">{g(gVenta + gPers)}</div><div className="l">Usado este mes</div></div>
+      </div>
+
+      <div className="card">
+        <div className="row between"><b>Resultado total del negocio</b><b className={`money ${total < 0 ? "neg" : "pos"}`}>{clp(total)}</b></div>
+        <div className="sub">Ventas menos todo lo que cobró Mercado Libre (comisiones, envíos, publicidad, Mi página), producción y gastos.</div>
+        <table className="mini" style={{ marginTop: 10 }}><tbody>
+          <tr><td className="sub">Mes</td><td className="sub" style={{ textAlign: "right" }}>Ventas</td><td className="sub" style={{ textAlign: "right" }}>ML</td><td className="sub" style={{ textAlign: "right" }}>Resultado</td><td className="sub">Acumulado</td></tr>
+          {months.slice().reverse().map((m) => (
+            <tr key={m.k}>
+              <td>{mlabel(m.k)}</td>
+              <td style={{ textAlign: "right" }}>{clp(m.ingresos)}</td>
+              <td style={{ textAlign: "right" }} className="neg" title={m.mlFuente === "factura" ? "Según facturación ML" : "Según comisiones de cada venta"}>−{clp(m.mlCargos)}{m.mlFuente === "ventas" ? "*" : ""}</td>
+              <td style={{ textAlign: "right" }} className={m.neto < 0 ? "neg" : "pos"}>{clp(m.neto)}</td>
+              <td className={m.acumulado < 0 ? "neg" : "pos"}>{clp(m.acumulado)}</td>
+            </tr>
+          ))}
+        </tbody></table>
+        {months.some((m) => m.mlFuente === "ventas") && <div className="sub" style={{ marginTop: 6 }}>* Mes sin facturación de ML cargada: se usan las comisiones y envíos de cada venta.</div>}
       </div>
 
       <div className="card">
@@ -361,11 +410,27 @@ function PrintDetail({ p, st, close, done }) {
 
 /* ---------------- Ventas ---------------- */
 function Sales({ st, load, say }) {
-  const [open, setOpen] = useState(null);
-  if (!st.connections.ml) return <div className="info">Conecta Mercado Libre en Ajustes y tus ventas llegarán solas, con comisión, envío y costo de filamento.</div>;
+  const [seg, setSeg] = useState("ventas");
   return (
     <>
-      {st.sales.length === 0 && <div className="empty">Aún no hay ventas sincronizadas.</div>}
+      <div className="seg">
+        {[["ventas", "Ventas"], ["gastos", "Gastos"], ["ml", "Cargos ML"]].map(([k, l]) => (
+          <button key={k} className={seg === k ? "on" : ""} onClick={() => setSeg(k)}>{l}</button>
+        ))}
+      </div>
+      {seg === "ventas" && <SalesList st={st} load={load} say={say} />}
+      {seg === "gastos" && <Expenses st={st} load={load} say={say} />}
+      {seg === "ml" && <Billing st={st} />}
+    </>
+  );
+}
+
+function SalesList({ st, load, say }) {
+  const [open, setOpen] = useState(null);
+  return (
+    <>
+      {!st.connections.ml && <div className="info">Conecta Mercado Libre en Ajustes y las ventas nuevas llegarán solas, con comisión, envío y costo de filamento.</div>}
+      {st.sales.length === 0 && <div className="empty">Aún no hay ventas.</div>}
       {st.sales.map((s) => {
         const prod = st.products.find((x) => x.id === s.product_id);
         const net = saleNet(s);
@@ -374,7 +439,7 @@ function Sales({ st, load, say }) {
             <div className="row between">
               <div className="grow">
                 <div className="title">{s.title}</div>
-                <div className="sub">{fdate(s.sold_at)} · {s.qty} u.{s.variation ? ` · ${s.variation}` : ""}</div>
+                <div className="sub">{fdate(s.sold_at)} · {s.qty} u.{s.variation ? ` · ${s.variation}` : ""}{s.source === "historico" ? " · historial" : ""}</div>
               </div>
               <div style={{ textAlign: "right" }}>
                 <div className={`money ${net < 0 ? "neg" : "pos"}`}><b>{s.status === "cancelada" ? "Cancelada" : clp(net)}</b></div>
@@ -389,6 +454,83 @@ function Sales({ st, load, say }) {
   );
 }
 
+function Expenses({ st, load, say }) {
+  const [edit, setEdit] = useState(null);
+  const list = st.expenses || [];
+  const total = list.filter((e) => e.category !== "Pago deuda ML").reduce((a, e) => a + Number(e.amount), 0);
+  return (
+    <>
+      <div className="row between" style={{ marginBottom: 12 }}>
+        <button className="btn green" onClick={() => setEdit({ spent_at: new Date().toLocaleDateString("en-CA"), category: "Packaging", amount: "", description: "", provider: "" })}>+ Gasto</button>
+        <span className="sub">Total: <b>{clp(total)}</b></span>
+      </div>
+      <div className="note">Los cargos de Mercado Libre (publicidad, comisiones, envíos, Mi página) van en <b>Cargos ML</b>, no aquí. Los "Pago deuda ML" se guardan como registro, pero no se restan dos veces.</div>
+      {list.length === 0 && <div className="empty">Sin gastos registrados.</div>}
+      {list.map((e) => (
+        <div key={e.id} className="card row" onClick={() => setEdit({ ...e, spent_at: String(e.spent_at).slice(0, 10) })} style={{ cursor: "pointer", opacity: e.category === "Pago deuda ML" ? .6 : 1 }}>
+          <div className="grow">
+            <div className="title">{e.description || e.category}</div>
+            <div className="sub">{fdate(String(e.spent_at).slice(0, 10) + "T12:00:00")} · {e.category}{e.provider ? ` · ${e.provider}` : ""}</div>
+          </div>
+          <b className="money neg">−{clp(e.amount)}</b>
+        </div>
+      ))}
+      {edit && <ExpenseForm e={edit} close={() => setEdit(null)} done={() => { setEdit(null); load(); say("Guardado"); }} />}
+    </>
+  );
+}
+
+function ExpenseForm({ e, close, done }) {
+  const [v, setV] = useState(e);
+  const set = (k) => (ev) => setV({ ...v, [k]: ev.target.value });
+  const save = async () => { await api("/api/expenses", { action: "save", expense: v }); done(); };
+  const del = async () => { if (confirm("¿Borrar este gasto?")) { await api("/api/expenses", { action: "delete", id: v.id }); done(); } };
+  return (
+    <Modal close={close}>
+      <h3>{v.id ? "Editar gasto" : "Nuevo gasto"}</h3>
+      <label className="f">Descripción</label><input className="in" value={v.description} onChange={set("description")} />
+      <div className="grid2">
+        <div><label className="f">Fecha</label><input className="in" type="date" value={v.spent_at} onChange={set("spent_at")} /></div>
+        <div><label className="f">Monto (CLP)</label><input className="in" inputMode="numeric" value={v.amount} onChange={set("amount")} /></div>
+        <div><label className="f">Categoría</label><select className="in" value={v.category} onChange={set("category")}>{EXPENSE_CATS.map((c) => <option key={c}>{c}</option>)}</select></div>
+        <div><label className="f">Proveedor</label><input className="in" value={v.provider} onChange={set("provider")} /></div>
+      </div>
+      <div className="row" style={{ marginTop: 16 }}>
+        <button className="btn green grow" onClick={save}>Guardar</button>
+        {v.id && <button className="btn danger" onClick={del}>Borrar</button>}
+      </div>
+    </Modal>
+  );
+}
+
+function Billing({ st }) {
+  const list = st.billing || [];
+  const sum = (k) => list.reduce((a, b) => a + Number(b[k]), 0);
+  const total = list.reduce((a, b) => a + billingNet(b), 0);
+  return (
+    <>
+      <div className="kpis">
+        <div className="kpi"><div className="v money neg">{clp(total)}</div><div className="l">Total cobrado por ML</div></div>
+        <div className="kpi"><div className="v money">{clp(sum("publicidad"))}</div><div className="l">Publicidad</div></div>
+        <div className="kpi"><div className="v money">{clp(sum("venta"))}</div><div className="l">Comisiones por venta</div></div>
+        <div className="kpi"><div className="v money">{clp(sum("envios"))}</div><div className="l">Envíos</div></div>
+      </div>
+      {list.length === 0 && <div className="empty">Sin facturación cargada.</div>}
+      {list.map((b) => (
+        <div key={b.month} className="card">
+          <div className="row between"><b>{mlabel(b.month)}{b.status === "en_curso" ? " (en curso)" : ""}</b><b className="money neg">{clp(billingNet(b))}</b></div>
+          <table className="mini" style={{ marginTop: 6 }}><tbody>
+            {[["Publicidad", "publicidad"], ["Envíos", "envios"], ["Comisiones por venta", "venta"], ["Mi página", "mi_pagina"], ["Suscripciones", "suscripciones"], ["Otros", "otros"]]
+              .filter(([, k]) => Number(b[k])).map(([l, k]) => <tr key={k}><td>{l}</td><td>{clp(b[k])}</td></tr>)}
+            {Number(b.anulaciones) ? <tr><td>Anulaciones de cargos</td><td className="pos">{clp(b.anulaciones)}</td></tr> : null}
+            {Number(b.notas_credito) ? <tr><td>Notas de crédito</td><td className="pos">−{clp(b.notas_credito)}</td></tr> : null}
+          </tbody></table>
+        </div>
+      ))}
+    </>
+  );
+}
+
 function SaleDetail({ s, st, close, done }) {
   const assign = async (pid) => { await api("/api/sales", { action: "product", id: s.id, product_id: pid }); done(); };
   return (
@@ -397,6 +539,7 @@ function SaleDetail({ s, st, close, done }) {
       <div className="sub">Orden {s.order_id} · {ftime(s.sold_at)}{s.variation ? ` · ${s.variation}` : ""}</div>
       <table className="mini" style={{ marginTop: 12 }}><tbody>
         <tr><td>Venta ({s.qty} × {clp(s.unit_price)})</td><td>{clp(s.unit_price * s.qty)}</td></tr>
+        {Number(s.shipping_income) ? <tr><td>Envío pagado por el comprador</td><td className="pos">+{clp(s.shipping_income)}</td></tr> : null}
         <tr><td>Comisión Mercado Libre</td><td className="neg">−{clp(s.sale_fee)}</td></tr>
         <tr><td>Envío{s.shipping_estimated ? " (estimado)" : " (Mercado Libre)"}</td><td className="neg">−{clp(s.shipping_cost)}</td></tr>
         <tr><td>Packaging</td><td className="neg">−{clp(s.packaging_cost)}</td></tr>
