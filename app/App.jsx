@@ -351,7 +351,7 @@ function PrintMini({ p, st }) {
         <div className="sub">{fdate(p.started_at)} · {g(p.weight_g)} · {p.minutes} min{prod ? ` · ${prod.name}` : ""}</div>
       </div>
       <span className={`pill ${p.status === "fallida" ? "bad" : p.status === "en_curso" ? "warn" : p.kind}`}>
-        {p.status === "fallida" ? "Fallida" : p.status === "en_curso" ? "Imprimiendo" : p.kind === "venta" ? "Venta" : "Personal"}
+        {p.status === "fallida" ? (p.estimated ? "Fallida · estimado" : "Fallida") : p.status === "en_curso" ? "Imprimiendo" : p.kind === "venta" ? "Venta" : "Personal"}
       </span>
     </div>
   );

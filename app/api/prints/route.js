@@ -19,7 +19,7 @@ export const POST = guarded(async (req) => {
     const g = Math.max(0, Number(grams) || 0);
     const scale = Number(p.weight_g) > 0 ? g / Number(p.weight_g) : 1;
     const filaments = (p.filaments || []).map((f) => ({ ...f, weight: Number(f.weight || 0) * scale }));
-    await q`UPDATE prints SET weight_g = ${g}, filaments = ${JSON.stringify(filaments)}::jsonb, needs_review = false WHERE id = ${id}`;
+    await q`UPDATE prints SET weight_g = ${g}, filaments = ${JSON.stringify(filaments)}::jsonb, needs_review = false, estimated = false WHERE id = ${id}`;
     if (g > 0) {
       const spools = await q`SELECT * FROM spools WHERE archived = false`;
       await applyPrint(q, { ...p, weight_g: g, filaments }, spools, spool_id ? Number(spool_id) : null);
